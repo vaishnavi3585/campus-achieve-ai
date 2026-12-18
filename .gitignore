@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.venv/
+campus_achieve.db*
+mongo_store.json
+uploads/
+.env
+frontend/node_modules/
+frontend/dist/

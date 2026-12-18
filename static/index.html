@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CampusAchieve — Student & Faculty Achievement Dashboard</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+  <!-- AUTH VIEW -->
+  <div id="auth-view" class="auth-shell">
+    <div class="auth-hero">
+      <div class="brand-badge">🎓 SDG 4 · Smart Campus Analytics</div>
+      <h1>CampusAchieve</h1>
+      <p class="hero-sub">
+        Centralized Student &amp; Faculty Record Dashboard — Organize, Verify, Analyze &amp; Showcase academic and extracurricular achievements.
+      </p>
+      <div class="hero-features">
+        <div class="hero-feat">
+          <span>🏆</span>
+          <div>
+            <strong>Student Journey</strong>
+            <small>Hackathons, internships, sports, workshops &amp; certificates in one timeline.</small>
+          </div>
+        </div>
+        <div class="hero-feat">
+          <span>👨‍🏫</span>
+          <div>
+            <strong>Faculty Profiles</strong>
+            <small>Publications, research projects, patents, grants, FDPs &amp; awards.</small>
+          </div>
+        </div>
+        <div class="hero-feat">
+          <span>🤖</span>
+          <div>
+            <strong>K-Means ML Analytics</strong>
+            <small>Unsupervised clustering into High, Moderate &amp; Emerging talent groups.</small>
+          </div>
+        </div>
+        <div class="hero-feat">
+          <span>📱</span>
+          <div>
+            <strong>QR &amp; PDF Portfolio</strong>
+            <small>Instant scannable QR verification &amp; print-ready portfolio export.</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="auth-card">
+      <div class="auth-tabs">
+        <button class="auth-tab active" data-tab="login">Sign In</button>
+        <button class="auth-tab" data-tab="register">Create Account</button>
+      </div>
+
+      <form id="login-form" class="auth-form">
+        <label>Username or Email
+          <input type="text" id="login-username" placeholder="e.g. triveni or dr.sharma" required />
+        </label>
+        <label>Password
+          <input type="password" id="login-password" placeholder="Enter password" required />
+        </label>
+        <div id="login-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">Sign In to Dashboard</button>
+
+        <div class="demo-box">
+          <p>Quick Demo Login (password: <code>Campus@123</code>)</p>
+          <div class="demo-btns" style="margin-bottom:6px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="demoLogin('triveni')">Student: Triveni</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="demoLogin('vaishnavi')">Student: Vaishnavi</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="demoLogin('aarav')">Student: Aarav</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="demoLogin('sneha')">Student: Sneha</button>
+          </div>
+          <div class="demo-btns">
+            <button type="button" class="btn btn-outline btn-sm" onclick="demoLogin('dr.sharma')">Faculty: Dr. Sharma</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="demoLogin('prof.meera')">Faculty: Prof. Meera</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="demoLogin('admin')">Admin</button>
+          </div>
+        </div>
+      </form>
+
+      <form id="register-form" class="auth-form hidden">
+        <div class="form-row">
+          <label>Role
+            <select id="reg-role" required>
+              <option value="student">Student</option>
+              <option value="faculty">Faculty</option>
+            </select>
+          </label>
+          <label>Username
+            <input type="text" id="reg-username" placeholder="e.g. aniket_k" required />
+          </label>
+        </div>
+        <label>Full Name
+          <input type="text" id="reg-fullname" placeholder="Full Name" required />
+        </label>
+        <div class="form-row">
+          <label>Email
+            <input type="email" id="reg-email" placeholder="name@campus.edu" required />
+          </label>
+          <label>Department
+            <input type="text" id="reg-dept" placeholder="TY B.Tech (AIML)" required />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Roll / Employee ID
+            <input type="text" id="reg-id" placeholder="202401070199" />
+          </label>
+          <label>Semester / Designation
+            <input type="text" id="reg-desig" placeholder="Semester 6 · Div A" />
+          </label>
+        </div>
+        <label>Password
+          <input type="password" id="reg-password" placeholder="Min 6 characters" required />
+        </label>
+        <div id="reg-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">Register &amp; Open Dashboard</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="app-shell hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <span class="logo-icon">🎓</span>
+        <div>
+          <strong>CampusAchieve</strong>
+          <small>Smart Record Hub</small>
+        </div>
+      </div>
+
+      <nav class="nav-list">
+        <button class="nav-item active" data-view="overview">📊 Overview</button>
+        <button class="nav-item" data-view="records">🏆 My Records &amp; Timeline</button>
+        <button class="nav-item hidden" id="nav-explore" data-view="explore">🔎 Campus Records</button>
+        <button class="nav-item hidden" id="nav-verify" data-view="verify">✅ Verification Queue <span id="pending-badge" class="nav-badge hidden">0</span></button>
+        <button class="nav-item hidden" id="nav-ml" data-view="ml">🤖 ML Analytics (K-Means)</button>
+        <button class="nav-item hidden" id="nav-directory" data-view="directory">👥 Student &amp; Faculty Directory</button>
+        <button class="nav-item" data-view="profile">📱 Profile, QR &amp; PDF</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="user-chip" id="sidebar-user"></div>
+        <button class="btn btn-outline btn-sm btn-full" id="logout-btn">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="icon-btn mobile-menu-btn" id="menu-toggle">☰</button>
+          <h2 id="view-title">Dashboard Overview</h2>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary btn-sm" id="open-add-modal">+ Add Record</button>
+          <button class="btn btn-outline btn-sm" onclick="logout(false)" title="Switch Student or Faculty Account">Switch User / Login</button>
+          <div class="notif-wrap">
+            <button class="icon-btn" id="notif-btn" title="Notifications">
+              🔔 <span id="notif-count" class="notif-dot hidden">0</span>
+            </button>
+            <div id="notif-dropdown" class="notif-dropdown hidden">
+              <div class="notif-header">
+                <strong>Notifications</strong>
+                <button class="link-btn" id="mark-read-btn">Mark all read</button>
+              </div>
+              <div id="notif-list" class="notif-list"></div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- OVERVIEW VIEW -->
+        <section id="view-overview" class="view-section">
+          <div id="overview-hero" class="overview-hero"></div>
+          <div class="workflow-strip">
+            <div class="wf-step"><span>1</span> Secure Role Login</div>
+            <div class="wf-arrow">→</div>
+            <div class="wf-step"><span>2</span> Upload Certificate</div>
+            <div class="wf-arrow">→</div>
+            <div class="wf-step"><span>3</span> Faculty Verification</div>
+            <div class="wf-arrow">→</div>
+            <div class="wf-step"><span>4</span> K-Means &amp; QR Share</div>
+          </div>
+          <div class="kpi-grid" id="kpi-grid"></div>
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-head"><h3>Achievements by Category</h3></div>
+              <div class="chart-box"><canvas id="chart-category"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Activity Timeline (Monthly)</h3></div>
+              <div class="chart-box"><canvas id="chart-month"></canvas></div>
+            </div>
+          </div>
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-head">
+                <h3>My Recent Records</h3>
+                <button class="link-btn" onclick="switchView('records')">View all →</button>
+              </div>
+              <div id="overview-my-records"></div>
+            </div>
+            <div class="card hidden" id="overview-leaderboard-card">
+              <div class="card-head">
+                <h3>Top Student Leaderboard</h3>
+                <button class="link-btn" onclick="switchView('ml')">View ML Clusters →</button>
+              </div>
+              <div id="overview-leaderboard"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MY RECORDS & TIMELINE VIEW -->
+        <section id="view-records" class="view-section hidden">
+          <div id="cert-section-pills" class="toolbar" style="margin-bottom:12px;">
+            <button class="btn btn-sm btn-outline active" data-sec="">All Certificates</button>
+            <button class="btn btn-sm btn-outline" data-sec="Internship">Internship</button>
+            <button class="btn btn-sm btn-outline" data-sec="Hackathon">Hackathon</button>
+            <button class="btn btn-sm btn-outline" data-sec="Workshop">Workshop</button>
+            <button class="btn btn-sm btn-outline" data-sec="Sports">Sports</button>
+            <button class="btn btn-sm btn-outline" data-sec="NSS">NSS</button>
+            <button class="btn btn-sm btn-outline" data-sec="Nakshatra">Nakshatra</button>
+          </div>
+          <div class="toolbar">
+            <input type="text" id="my-search" placeholder="Search my records..." />
+            <select id="my-cat-filter"><option value="">All Categories</option></select>
+            <select id="my-status-filter">
+              <option value="">All Statuses</option>
+              <option value="verified">Verified</option>
+              <option value="pending">Pending</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <div class="view-toggle">
+              <button class="btn btn-sm btn-outline active" id="toggle-grid">Cards</button>
+              <button class="btn btn-sm btn-outline" id="toggle-timeline">Timeline</button>
+            </div>
+          </div>
+          <div id="my-records-container" class="records-grid"></div>
+        </section>
+
+        <!-- EXPLORE ALL CAMPUS RECORDS -->
+        <section id="view-explore" class="view-section hidden">
+          <div class="toolbar">
+            <input type="text" id="exp-search" placeholder="Search by title, student/faculty, or organizer..." />
+            <select id="exp-cat-filter"><option value="">All Categories</option></select>
+            <select id="exp-level-filter">
+              <option value="">All Levels</option>
+              <option value="International">International</option>
+              <option value="National">National</option>
+              <option value="State">State</option>
+              <option value="University">University</option>
+              <option value="Department">Department</option>
+            </select>
+            <select id="exp-status-filter">
+              <option value="">All Statuses</option>
+              <option value="verified">Verified</option>
+              <option value="pending">Pending</option>
+            </select>
+          </div>
+          <div id="explore-records-container" class="records-grid"></div>
+        </section>
+
+        <!-- VERIFICATION QUEUE -->
+        <section id="view-verify" class="view-section hidden">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h3>Verification Workflow</h3>
+                <small class="muted">Review uploaded certificates and approve or reject pending student &amp; faculty submissions.</small>
+              </div>
+            </div>
+            <div id="verify-list" class="records-grid" style="margin-top:16px;"></div>
+          </div>
+        </section>
+
+        <!-- ML ANALYTICS (K-MEANS CLUSTERING) -->
+        <section id="view-ml" class="view-section hidden">
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-head">
+              <div>
+                <h3>K-Means Student Achievement Clustering</h3>
+                <small class="muted">Unsupervised ML (scikit-learn) grouping students by total records, points, national/intl exposure &amp; category diversity.</small>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <label style="font-size:0.85rem;font-weight:600;">Clusters (K):
+                  <select id="ml-k-select" style="width:auto;margin-left:6px;">
+                    <option value="2">2</option>
+                    <option value="3" selected>3</option>
+                    <option value="4">4</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+            <div class="kpi-grid" id="ml-metrics-grid" style="margin-top:14px;"></div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="card">
+              <div class="card-head"><h3>Cluster Scatter Plot (Points vs. Diversity)</h3></div>
+              <div class="chart-box"><canvas id="chart-clusters"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Cluster Insights &amp; Recommendations</h3></div>
+              <div id="ml-cluster-cards"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:18px;">
+            <div class="card-head"><h3>Student Cluster Assignments</h3></div>
+            <div class="table-wrap">
+              <table class="data-table" id="ml-student-table">
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th>Department</th>
+                    <th>Records</th>
+                    <th>Nat/Intl</th>
+                    <th>Diversity</th>
+                    <th>Points</th>
+                    <th>Cluster</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- DIRECTORY -->
+        <section id="view-directory" class="view-section hidden">
+          <div class="toolbar">
+            <select id="dir-role-filter">
+              <option value="">All Members (Students &amp; Faculty)</option>
+              <option value="student">Students Only</option>
+              <option value="faculty">Faculty Only</option>
+            </select>
+          </div>
+          <div id="directory-grid" class="directory-grid"></div>
+        </section>
+
+        <!-- PROFILE, QR & PDF -->
+        <section id="view-profile" class="view-section hidden">
+          <div class="profile-layout">
+            <div class="card">
+              <div class="card-head"><h3>Academic &amp; Professional Profile</h3></div>
+              <form id="profile-form" class="modal-form">
+                <div class="form-row">
+                  <label>Full Name <input type="text" id="prof-name" required /></label>
+                  <label>Department <input type="text" id="prof-dept" required /></label>
+                </div>
+                <div class="form-row">
+                  <label>Roll / Employee ID <input type="text" id="prof-id" /></label>
+                  <label>Semester / Designation <input type="text" id="prof-desig" /></label>
+                </div>
+                <label>Qualifications <input type="text" id="prof-qual" placeholder="e.g. Ph.D. in AI, M.Tech (CSE)" /></label>
+                <label>Skills / Research Areas (comma-separated) <input type="text" id="prof-skills" /></label>
+                <label>Bio <textarea id="prof-bio" rows="3"></textarea></label>
+                <button type="submit" class="btn btn-primary">Save Profile</button>
+              </form>
+            </div>
+
+            <div class="card qr-card">
+              <div class="card-head"><h3>QR Code &amp; Portfolio Export</h3></div>
+              <p class="muted" style="margin-bottom:14px;">Scan this QR code to view your verified public CampusAchieve portfolio on any device.</p>
+              <div id="qrcode-box" class="qrcode-box"></div>
+              <p id="qr-url-text" class="qr-url"></p>
+              <div class="qr-actions">
+                <a id="open-public-link" href="#" target="_blank" class="btn btn-primary btn-sm">Open Public Portfolio</a>
+                <button type="button" class="btn btn-outline btn-sm" onclick="exportPortfolioPDF()">Export / Print PDF</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ADD RECORD MODAL -->
+  <div id="add-modal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Add Achievement / Academic Record</h3>
+        <button class="icon-btn" id="close-add-modal">✕</button>
+      </div>
+      <form id="add-record-form" class="modal-form">
+        <label>Title
+          <input type="text" id="rec-title" placeholder="e.g. Smart India Hackathon Winner / IEEE Paper" required />
+        </label>
+        <div class="form-row">
+          <label>Category
+            <select id="rec-category" required></select>
+          </label>
+          <label>Level
+            <select id="rec-level" required>
+              <option value="National">National</option>
+              <option value="International">International</option>
+              <option value="State">State</option>
+              <option value="University">University</option>
+              <option value="Department">Department</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Organizer / Issuer / Journal
+            <input type="text" id="rec-org" placeholder="e.g. AICTE, IEEE, Infosys" required />
+          </label>
+          <label>Date
+            <input type="date" id="rec-date" required />
+          </label>
+        </div>
+        <div class="form-row">
+          <label>Outcome / Role
+            <input type="text" id="rec-outcome" placeholder="e.g. 1st Place, Published, Completed" required />
+          </label>
+          <label>Achievement Points (5–100)
+            <input type="number" id="rec-points" min="5" max="100" value="25" required />
+          </label>
+        </div>
+        <label>Credential / DOI URL (optional)
+          <input type="url" id="rec-url" placeholder="https://..." />
+        </label>
+        <label>Upload Certificate (PDF, PNG, JPG — optional)
+          <input type="file" id="rec-file" accept=".pdf,.png,.jpg,.jpeg,.webp" />
+        </label>
+        <label>Description
+          <textarea id="rec-desc" rows="2" placeholder="Brief summary of work, impact, or award..."></textarea>
+        </label>
+        <div id="add-rec-error" class="form-error hidden"></div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" id="cancel-add-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Submit for Verification</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
