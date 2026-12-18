@@ -225,6 +225,12 @@ export default function App() {
     setSelectedStudent(res);
   }
 
+  async function handleDeleteStudent(studentId, name) {
+    if (!window.confirm(`Remove student "${name}" and all their certificates?`)) return;
+    await apiFetch(`/api/faculty/students/${studentId}`, { method: "DELETE" });
+    await loadData();
+  }
+
   if (!user) {
     return (
       <div className="auth-page">
@@ -798,12 +804,18 @@ export default function App() {
                         <td>{s.total_certificates}</td>
                         <td>{s.verified_certificates}</td>
                         <td><strong>{s.total_points}</strong></td>
-                        <td>
+                        <td style={{ display: "flex", gap: 6 }}>
                           <button
                             className="btn btn-primary btn-sm"
                             onClick={() => openStudentProfile(s.id)}
                           >
                             View Profile
+                          </button>
+                          <button
+                            className="btn btn-danger btn-sm"
+                            onClick={() => handleDeleteStudent(s.id, s.full_name)}
+                          >
+                            Delete
                           </button>
                         </td>
                       </tr>

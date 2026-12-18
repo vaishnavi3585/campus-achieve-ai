@@ -506,6 +506,18 @@ def student_detail(student_id: int, faculty: dict = Depends(require_faculty)):
     return {"student": student, "certificates": certs}
 
 
+@app.delete("/api/faculty/students/{student_id}")
+def delete_student(student_id: int, faculty: dict = Depends(require_faculty)):
+    student = users_col.find_one({"id": student_id, "role": "student"}, {"_id": 0})
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    certs_col.delete_many({"user_id": student_id})
+    notif_col.delete_many({"user_id": student_id})
+    users_col.delete_one({"id": student_id})
+    persist_store()
+    return {"deleted": True}
+
+
 @app.get("/api/faculty/export/excel")
 def export_excel(faculty: dict = Depends(require_faculty)):
     certs = list(certs_col.find({}, {"_id": 0}).sort("id", 1))
