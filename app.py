@@ -245,66 +245,75 @@ def submit_certificate(
     level: str = Form("University"),
     points: int = Form(25),
     description: str = Form(""),
+    ocr_text: str = Form(""),
     certificate: Optional[UploadFile] = File(default=None),
     user: dict = Depends(get_current_user),
 ):
     saved_filename = ""
-    ocr_text = ""
+    extracted_ocr = ocr_text.strip()
     if certificate and certificate.filename:
         dest = _save_upload(certificate)
         saved_filename = dest.name
-        ocr_text = extract_text_from_file(dest)
+        if not extracted_ocr:
+            extracted_ocr = extract_text_from_file(dest)
 
-    combined_text = " ".join([title, organization, description, ocr_text]).strip()
+    combined_text = " ".join([title, organization, description, extracted_ocr]).strip()
     nlp = extract_nlp_info(combined_text)
     ml = classify_certificate(combined_text)
-    existing = list(certs_col.find({}, {"_id": 0}))
+    existing = list(
+        certs_col.find(
+            {}, {"_id": 0, "id": 1, "title": 1, "organization": 1, "ocr_text": 1}
+        )
+        .sort("id", -1)
+        .limit(300)
+    )
     dup = detect_duplicate(combined_text, existing)
 
     chosen_cat = category.strip() if category.strip() in CATEGORIES else ml["predicted_category"]
     ts = now_iso()
 
-    doc = {
-        "id": next_id(certs_col),
-        "user_id": user["id"],
-        "student_name": user["full_name"],
-        "prn": user.get("prn", ""),
-        "department": user.get("department", ""),
-        "owner_role": user["role"],
-        "title": title.strip(),
-        "category": chosen_cat,
-        "predicted_category": ml["predicted_category"],
-        "ml_confidence": ml["confidence"],
-        "organization": organization.strip(),
-        "event_date": event_date.strip(),
-        "level": level.strip(),
-        "points": max(5, min(100, int(points))),
-        "description": description.strip(),
-        "ocr_text": ocr_text,
-        "nlp_keywords": nlp["keywords"],
-        "certificate_file": saved_filename,
-        "duplicate_warning": dup["is_duplicate"],
-        "similarity_score": dup["similarity_score"],
-        "matched_title": dup.get("matched_title") or "",
-        "status": "pending",
-        "remarks": "",
-        "verified_by": "",
-        "created_at": ts,
-    }
-    certs_col.insert_one(doc)
+    with DB_LOCK:
+        doc = {
+            "id": next_id(certs_col),
+            "user_id": user["id"],
+            "student_name": user["full_name"],
+            "prn": user.get("prn", ""),
+            "department": user.get("department", ""),
+            "owner_role": user["role"],
+            "title": title.strip(),
+            "category": chosen_cat,
+            "predicted_category": ml["predicted_category"],
+            "ml_confidence": ml["confidence"],
+            "organization": organization.strip(),
+            "event_date": event_date.strip(),
+            "level": level.strip(),
+            "points": max(5, min(100, int(points))),
+            "description": description.strip(),
+            "ocr_text": extracted_ocr,
+            "nlp_keywords": nlp["keywords"],
+            "certificate_file": saved_filename,
+            "duplicate_warning": dup["is_duplicate"],
+            "similarity_score": dup["similarity_score"],
+            "matched_title": dup.get("matched_title") or "",
+            "status": "pending",
+            "remarks": "",
+            "verified_by": "",
+            "created_at": ts,
+        }
+        certs_col.insert_one(doc)
 
-    # Notify faculty/admin
-    for fac in users_col.find({"role": {"$in": ["faculty", "admin"]}, "id": {"$ne": user["id"]}}, {"_id": 0}):
-        notif_col.insert_one(
-            {
-                "id": next_id(notif_col),
-                "user_id": fac["id"],
-                "title": "New Certificate Submitted",
-                "message": f"{user['full_name']} ({user.get('prn', '')}) uploaded '{title.strip()}' [{chosen_cat}].",
-                "is_read": False,
-                "created_at": ts,
-            }
-        )
+        # Notify faculty/admin
+        for fac in users_col.find({"role": {"$in": ["faculty", "admin"]}, "id": {"$ne": user["id"]}}, {"_id": 0}):
+            notif_col.insert_one(
+                {
+                    "id": next_id(notif_col),
+                    "user_id": fac["id"],
+                    "title": "New Certificate Submitted",
+                    "message": f"{user['full_name']} ({user.get('prn', '')}) uploaded '{title.strip()}' [{chosen_cat}].",
+                    "is_read": False,
+                    "created_at": ts,
+                }
+            )
 
     persist_store()
     doc.pop("_id", None)

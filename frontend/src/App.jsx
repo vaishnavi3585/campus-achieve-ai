@@ -187,6 +187,7 @@ export default function App() {
       fd.append("level", form.level);
       fd.append("points", String(form.points));
       fd.append("description", form.description);
+      if (aiPreview?.ocr_text) fd.append("ocr_text", aiPreview.ocr_text);
       if (form.file) fd.append("certificate", form.file);
       await apiFetch("/api/certificates", { method: "POST", body: fd });
       setShowUpload(false);

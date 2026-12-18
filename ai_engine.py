@@ -3,6 +3,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import numpy as np
+from PIL import Image
 from pypdf import PdfReader
 from rapidocr_onnxruntime import RapidOCR
 from sklearn.cluster import KMeans
@@ -26,19 +27,23 @@ def _get_ocr() -> RapidOCR:
 
 
 def extract_text_from_file(file_path: Path) -> str:
-    """Real OCR for images (RapidOCR ONNX) and text extraction for PDFs (pypdf)."""
+    """Fast, memory-safe OCR for images (RapidOCR ONNX) and PDFs (pypdf)."""
     ext = file_path.suffix.lower()
     if ext == ".pdf":
         try:
             reader = PdfReader(str(file_path))
-            pages = [p.extract_text() or "" for p in reader.pages]
+            pages = [(p.extract_text() or "") for p in reader.pages[:3]]
             return " ".join(pages).strip()
         except Exception:
             return ""
     if ext in {".png", ".jpg", ".jpeg", ".webp"}:
         try:
+            with Image.open(file_path) as img:
+                rgb = img.convert("RGB")
+                rgb.thumbnail((1024, 1024))
+                arr = np.array(rgb)
             ocr = _get_ocr()
-            result, _ = ocr(str(file_path))
+            result, _ = ocr(arr)
             if not result:
                 return ""
             return " ".join(item[1] for item in result if len(item) >= 2).strip()
@@ -163,7 +168,7 @@ def detect_duplicate(
 
     corpus = []
     meta = []
-    for doc in existing_docs:
+    for doc in existing_docs[:300]:
         combined = " ".join(
             [
                 str(doc.get("title", "")),
