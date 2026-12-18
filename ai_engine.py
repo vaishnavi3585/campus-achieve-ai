@@ -5,7 +5,6 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 from PIL import Image
 from pypdf import PdfReader
-from rapidocr_onnxruntime import RapidOCR
 from sklearn.cluster import KMeans
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -16,18 +15,8 @@ from sklearn.preprocessing import StandardScaler
 
 CATEGORIES = ["Internship", "Workshop", "NSS", "Sports", "Nakshatra", "Other"]
 
-_OCR_ENGINE: Optional[RapidOCR] = None
-
-
-def _get_ocr() -> RapidOCR:
-    global _OCR_ENGINE
-    if _OCR_ENGINE is None:
-        _OCR_ENGINE = RapidOCR()
-    return _OCR_ENGINE
-
-
 def extract_text_from_file(file_path: Path) -> str:
-    """Fast, memory-safe OCR for images (RapidOCR ONNX) and PDFs (pypdf)."""
+    """Fast, low-memory OCR using Tesseract (Docker/Linux) or RapidOCR fallback, plus pypdf."""
     ext = file_path.suffix.lower()
     if ext == ".pdf":
         try:
@@ -41,12 +30,23 @@ def extract_text_from_file(file_path: Path) -> str:
             with Image.open(file_path) as img:
                 rgb = img.convert("RGB")
                 rgb.thumbnail((1024, 1024))
-                arr = np.array(rgb)
-            ocr = _get_ocr()
-            result, _ = ocr(arr)
-            if not result:
-                return ""
-            return " ".join(item[1] for item in result if len(item) >= 2).strip()
+                try:
+                    import pytesseract
+
+                    text = pytesseract.image_to_string(rgb, timeout=6)
+                    if text and text.strip():
+                        return text.strip()
+                except Exception:
+                    pass
+                try:
+                    from rapidocr_onnxruntime import RapidOCR
+
+                    ocr = RapidOCR()
+                    result, _ = ocr(np.array(rgb))
+                    if result:
+                        return " ".join(item[1] for item in result if len(item) >= 2).strip()
+                except Exception:
+                    pass
         except Exception:
             return ""
     return ""
