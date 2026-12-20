@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+import certifi
 import mongomock
 from pymongo import MongoClient
 
@@ -49,8 +50,12 @@ def _connect_mongo():
     mongo_uri = os.environ.get("MONGO_URI", "").strip()
     db_name = os.environ.get("MONGO_DB", "campus_achieve_ai")
     if mongo_uri:
-        client = MongoClient(mongo_uri, serverSelectionTimeoutMS=3000)
+        kwargs = {"serverSelectionTimeoutMS": 5000}
+        if mongo_uri.startswith("mongodb+srv://") or "tls=true" in mongo_uri.lower():
+            kwargs["tlsCAFile"] = certifi.where()
+        client = MongoClient(mongo_uri, **kwargs)
         client.admin.command("ping")
+        print(f"Connected to MongoDB ({db_name})")
         return client[db_name], False
 
     # Try local MongoDB briefly; fall back to persistent mongomock if not running
