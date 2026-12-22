@@ -433,7 +433,7 @@ def student_dashboard(user: dict = Depends(get_current_user)):
 
 
 @app.get("/api/faculty/dashboard")
-def faculty_dashboard(faculty: dict = Depends(require_faculty)):
+def faculty_dashboard(k: int = 3, faculty: dict = Depends(require_faculty)):
     students = list(users_col.find({"role": "student"}, {"_id": 0, "password_hash": 0}))
     certs = list(certs_col.find({}, {"_id": 0}).sort("id", -1))
 
@@ -458,7 +458,7 @@ def faculty_dashboard(faculty: dict = Depends(require_faculty)):
         for d in depts
     ]
 
-    ai_analytics = compute_ai_analytics(students, certs, k=3)
+    ai_analytics = compute_ai_analytics(students, certs, k=max(2, min(5, k)))
 
     # Enrich student directory with counts
     student_profiles = []

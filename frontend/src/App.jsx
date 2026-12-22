@@ -23,10 +23,14 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  Legend,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
+  ZAxis,
 } from "recharts";
 import { apiFetch, downloadReport, getToken, setToken } from "./api";
 
@@ -64,6 +68,7 @@ export default function App() {
   const [studentData, setStudentData] = useState(null);
   const [certs, setCerts] = useState([]);
   const [filters, setFilters] = useState({ search: "", category: "", department: "", status: "" });
+  const [clusterK, setClusterK] = useState(3);
   const [selectedCert, setSelectedCert] = useState(null);
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [remarks, setRemarks] = useState("");
@@ -95,7 +100,7 @@ export default function App() {
   useEffect(() => {
     if (!user) return;
     loadData();
-  }, [user, filters]);
+  }, [user, filters, clusterK]);
 
   async function loadData() {
     if (user.role === "student") {
@@ -107,7 +112,7 @@ export default function App() {
         Object.fromEntries(Object.entries(filters).filter(([, v]) => v))
       ).toString();
       const [fd, cr] = await Promise.all([
-        apiFetch("/api/faculty/dashboard"),
+        apiFetch(`/api/faculty/dashboard?k=${clusterK}`),
         apiFetch(`/api/certificates${q ? `?${q}` : ""}`),
       ]);
       setFacultyData(fd);
@@ -829,6 +834,29 @@ export default function App() {
           {/* AI ANALYTICS (Faculty only) */}
           {isFaculty && tab === "ai" && facultyData?.ai_analytics && (
             <>
+              <div className="card" style={{ background: "linear-gradient(135deg, #0a1628 0%, #1e3a8a 100%)", color: "#fff" }}>
+                <div className="card-head" style={{ marginBottom: 8 }}>
+                  <div>
+                    <h3 style={{ color: "#fff", margin: 0 }}>AIML Pipeline &amp; Model Architecture</h3>
+                    <div style={{ fontSize: "0.82rem", color: "#bfdbfe", marginTop: 4 }}>
+                      OCR (Tesseract / pypdf) → NLP (Entity &amp; Keyword Extraction) → Supervised ML (TF-IDF + Logistic Regression) → Cosine Similarity Duplicate Check → Unsupervised K-Means Clustering
+                    </div>
+                  </div>
+                  <label style={{ color: "#fff", flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <span>Clusters (K):</span>
+                    <select
+                      style={{ width: "auto" }}
+                      value={clusterK}
+                      onChange={(e) => setClusterK(Number(e.target.value))}
+                    >
+                      <option value={2}>2</option>
+                      <option value={3}>3</option>
+                      <option value={4}>4</option>
+                    </select>
+                  </label>
+                </div>
+              </div>
+
               <div className="kpi-grid">
                 <div className="kpi-card">
                   <div className="kpi-label">K-Means Clusters</div>
@@ -844,7 +872,56 @@ export default function App() {
                   <div className="kpi-label">WCSS (Inertia)</div>
                   <div className="kpi-val">{facultyData.ai_analytics.wcss}</div>
                 </div>
+                <div className="kpi-card">
+                  <div className="kpi-label">Duplicate Alerts</div>
+                  <div className="kpi-val" style={{ color: "#dc2626" }}>
+                    {facultyData.kpis.duplicate_alerts}
+                  </div>
+                </div>
               </div>
+
+              <div className="charts-2">
+                <div className="card">
+                  <div className="card-head"><h3>K-Means Student Cluster Scatter Plot</h3></div>
+                  <div style={{ height: 260 }}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ScatterChart>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                        <XAxis type="number" dataKey="total_points" name="Points" />
+                        <YAxis type="number" dataKey="category_diversity" name="Diversity" allowDecimals={false} />
+                        <ZAxis range={[90, 90]} />
+                        <Tooltip cursor={{ strokeDasharray: "3 3" }} />
+                        <Legend />
+                        {["High Achiever", "Consistent Performer", "Emerging Talent"].map((lbl, idx) => {
+                          const pts = facultyData.ai_analytics.students.filter((s) => s.cluster_label === lbl);
+                          if (!pts.length) return null;
+                          const colors = ["#059669", "#1d4ed8", "#d97706"];
+                          return <Scatter key={lbl} name={lbl} data={pts} fill={colors[idx]} />;
+                        })}
+                      </ScatterChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="card">
+                  <div className="card-head"><h3>AI Mentoring Recommendations</h3></div>
+                  {(facultyData.ai_analytics.cluster_summary || []).map((c) => (
+                    <div key={c.label} style={{ border: "1px solid #e2e8f0", borderRadius: 10, padding: 12, marginBottom: 10 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
+                        <span className="badge" style={{ background: c.color, color: "#fff" }}>{c.label}</span>
+                        <strong style={{ fontSize: "0.84rem" }}>{c.count} students · Avg {c.avg_points} pts</strong>
+                      </div>
+                      <div style={{ fontSize: "0.82rem", color: "#475569" }}>{c.recommendation}</div>
+                    </div>
+                  ))}
+                  {(facultyData.ai_analytics.cluster_summary || []).length === 0 && (
+                    <div style={{ color: "#64748b", fontSize: "0.85rem" }}>
+                      Add at least 3 students with certificates to view cluster recommendations.
+                    </div>
+                  )}
+                </div>
+              </div>
+
               <div className="card">
                 <div className="card-head"><h3>AI Student Achievement Segmentation</h3></div>
                 <div className="table-wrap">
@@ -867,7 +944,7 @@ export default function App() {
                           <td>{s.prn}</td>
                           <td>{s.department}</td>
                           <td>{s.verified_certificates}</td>
-                          <td>{s.category_diversity} / 5</td>
+                          <td>{s.category_diversity} / 6</td>
                           <td><strong>{s.total_points}</strong></td>
                           <td>
                             <span
@@ -931,6 +1008,18 @@ export default function App() {
                   {aiPreview.nlp?.keywords?.length > 0 && (
                     <div style={{ fontSize: "0.78rem", color: "#1e3a8a", marginTop: 4 }}>
                       <strong>NLP Keywords:</strong> {aiPreview.nlp.keywords.join(", ")}
+                    </div>
+                  )}
+                  {aiPreview.classification?.probabilities && (
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                      {Object.entries(aiPreview.classification.probabilities)
+                        .sort((a, b) => b[1] - a[1])
+                        .slice(0, 4)
+                        .map(([cat, prob]) => (
+                          <span key={cat} className="badge badge-cat">
+                            {cat}: {Math.round(prob * 100)}%
+                          </span>
+                        ))}
                     </div>
                   )}
                 </div>
