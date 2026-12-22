@@ -6,12 +6,16 @@ import numpy as np
 from PIL import Image
 from pypdf import PdfReader
 from sklearn.cluster import KMeans
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import silhouette_score
 from sklearn.metrics.pairwise import cosine_similarity
+from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
+from sklearn.svm import SVC
 
 CATEGORIES = ["Internship", "Workshop", "NSS", "Sports", "Nakshatra", "Other"]
 
@@ -79,7 +83,7 @@ def extract_nlp_info(text: str) -> Dict[str, Any]:
     }
 
 
-def _build_classifier() -> Pipeline:
+def _build_models():
     training_samples = [
         # Internship
         ("Certificate of Internship completion summer industrial training software engineering company", "Internship"),
@@ -118,36 +122,74 @@ def _build_classifier() -> Pipeline:
     ]
     texts = [t for t, _ in training_samples]
     labels = [lbl for _, lbl in training_samples]
-    pipe = Pipeline(
-        [
-            ("tfidf", TfidfVectorizer(ngram_range=(1, 2), lowercase=True)),
-            ("clf", LogisticRegression(max_iter=1000, C=3.0)),
-        ]
-    )
-    pipe.fit(texts, labels)
-    return pipe
+
+    model_defs = {
+        "Logistic Regression": LogisticRegression(max_iter=1000, C=3.0),
+        "SVM (Linear Kernel)": SVC(kernel="linear", probability=True, C=2.0, random_state=42),
+        "Random Forest": RandomForestClassifier(n_estimators=100, random_state=42),
+        "Naive Bayes": MultinomialNB(alpha=0.5),
+    }
+
+    cv = StratifiedKFold(n_splits=3, shuffle=True, random_state=42)
+    trained = {}
+    comparison = []
+    for name, clf in model_defs.items():
+        pipe = Pipeline([("tfidf", TfidfVectorizer(ngram_range=(1, 2), lowercase=True)), ("clf", clf)])
+        scores = cross_val_score(pipe, texts, labels, cv=cv, scoring="accuracy")
+        pipe.fit(texts, labels)
+        trained[name] = pipe
+        comparison.append(
+            {
+                "model": name,
+                "cv_accuracy": round(float(np.mean(scores) * 100), 1),
+                "samples": len(texts),
+            }
+        )
+    return trained, comparison
 
 
-_CLASSIFIER = _build_classifier()
+_MODELS, _MODEL_COMPARISON = _build_models()
+_CLASSIFIER = _MODELS["Logistic Regression"]
+
+
+def get_model_comparison() -> List[Dict[str, Any]]:
+    return _MODEL_COMPARISON
 
 
 def classify_certificate(text: str) -> Dict[str, Any]:
-    """Predicts one of the 5 certificate categories using TF-IDF + LogisticRegression."""
+    """Predicts certificate category using Logistic Regression, SVM, Random Forest, and Naive Bayes."""
     cleaned = (text or "").strip()
     if not cleaned:
         return {
             "predicted_category": "Workshop",
             "confidence": 0.2,
             "probabilities": {c: 0.2 for c in CATEGORIES},
+            "model_predictions": [],
         }
-    probs = _CLASSIFIER.predict_proba([cleaned])[0]
-    classes = list(_CLASSIFIER.classes_)
-    prob_map = {cls: round(float(p), 3) for cls, p in zip(classes, probs)}
-    best_idx = int(np.argmax(probs))
+
+    model_preds = []
+    avg_probs = None
+    classes = [str(c) for c in _CLASSIFIER.classes_]
+    for name, pipe in _MODELS.items():
+        probs = pipe.predict_proba([cleaned])[0]
+        idx = int(np.argmax(probs))
+        model_preds.append(
+            {
+                "model": name,
+                "prediction": classes[idx],
+                "confidence": round(float(probs[idx]), 3),
+            }
+        )
+        avg_probs = probs if avg_probs is None else (avg_probs + probs)
+
+    avg_probs = avg_probs / len(_MODELS)
+    prob_map = {cls: round(float(p), 3) for cls, p in zip(classes, avg_probs)}
+    best_idx = int(np.argmax(avg_probs))
     return {
         "predicted_category": classes[best_idx],
-        "confidence": round(float(probs[best_idx]), 3),
+        "confidence": round(float(avg_probs[best_idx]), 3),
         "probabilities": prob_map,
+        "model_predictions": model_preds,
     }
 
 

@@ -922,6 +922,48 @@ export default function App() {
                 </div>
               </div>
 
+              {facultyData.model_comparison && (
+                <div className="charts-2">
+                  <div className="card">
+                    <div className="card-head"><h3>Supervised ML Model Comparison (3-Fold CV Accuracy %)</h3></div>
+                    <div style={{ height: 240 }}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={facultyData.model_comparison}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                          <XAxis dataKey="model" />
+                          <YAxis domain={[0, 100]} />
+                          <Tooltip />
+                          <Bar dataKey="cv_accuracy" name="CV Accuracy (%)" fill="#1e3a8a" radius={[6, 6, 0, 0]} />
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                  <div className="card">
+                    <div className="card-head"><h3>Classifier Benchmarks</h3></div>
+                    <div className="table-wrap">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Algorithm</th>
+                            <th>Feature Extraction</th>
+                            <th>CV Accuracy</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {facultyData.model_comparison.map((m) => (
+                            <tr key={m.model}>
+                              <td><strong>{m.model}</strong></td>
+                              <td>TF-IDF (1–2 n-grams)</td>
+                              <td><span className="badge badge-verified">{m.cv_accuracy}%</span></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="card">
                 <div className="card-head"><h3>AI Student Achievement Segmentation</h3></div>
                 <div className="table-wrap">
@@ -1008,6 +1050,14 @@ export default function App() {
                   {aiPreview.nlp?.keywords?.length > 0 && (
                     <div style={{ fontSize: "0.78rem", color: "#1e3a8a", marginTop: 4 }}>
                       <strong>NLP Keywords:</strong> {aiPreview.nlp.keywords.join(", ")}
+                    </div>
+                  )}
+                  {aiPreview.classification?.model_predictions?.length > 0 && (
+                    <div style={{ fontSize: "0.78rem", color: "#334155", marginTop: 6 }}>
+                      <strong>Model Votes:</strong>{" "}
+                      {aiPreview.classification.model_predictions
+                        .map((m) => `${m.model}: ${m.prediction} (${Math.round(m.confidence * 100)}%)`)
+                        .join(" · ")}
                     </div>
                   )}
                   {aiPreview.classification?.probabilities && (

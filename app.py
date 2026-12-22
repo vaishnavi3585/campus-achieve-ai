@@ -25,6 +25,7 @@ from ai_engine import (
     detect_duplicate,
     extract_nlp_info,
     extract_text_from_file,
+    get_model_comparison,
 )
 from db_mongo import (
     BASE_DIR,
@@ -492,6 +493,7 @@ def faculty_dashboard(k: int = 3, faculty: dict = Depends(require_faculty)):
         "category_stats": cat_stats,
         "department_stats": dept_stats,
         "ai_analytics": ai_analytics,
+        "model_comparison": get_model_comparison(),
         "students": student_profiles,
         "submitted_student_details": submitted_student_details,
     }
