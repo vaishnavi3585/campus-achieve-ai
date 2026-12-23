@@ -628,7 +628,10 @@ def mark_notifications_read(user: dict = Depends(get_current_user)):
 
 
 @app.get("/")
-def serve_frontend():
+@app.get("/{full_path:path}")
+def serve_frontend(full_path: str = ""):
+    if full_path.startswith("api/") or full_path.startswith("uploads/"):
+        raise HTTPException(status_code=404, detail="Not Found")
     index_file = FRONTEND_DIST / "index.html"
     if index_file.exists():
         return FileResponse(str(index_file))
